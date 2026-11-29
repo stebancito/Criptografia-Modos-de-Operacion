@@ -1,325 +1,227 @@
 # Cifrado de imágenes en Java
 
-Proyecto académico para estudiar la manipulación de imágenes en Java y, posteriormente, implementar su **cifrado y descifrado mediante algoritmos de cifrado por bloques y diferentes modos de operación**.
+Proyecto académico de criptografía para implementar y comparar los modos de operación ECB (Electronic Codebook), CBC (Cipher Block Chaining) y CFB (Cipher Feedback) utilizando los algoritmos Hill, AES y DES. El usuario podrá seleccionar un algoritmo y un modo, cifrar una imagen, visualizar el resultado y recuperar sus componentes RGB originales mediante el descifrado.
 
-> **Estado actual:** fase de aprendizaje y manejo de imágenes. El programa `Imagenes` compartido hasta ahora **lee una imagen, consulta sus píxeles, la convierte a escala de grises, guarda el resultado y extrae sus canales RGB en un arreglo de bytes**. **Todavía no realiza operaciones de cifrado ni descifrado.**
+## Objetivos
 
-## 1. Objetivo del proyecto
+- Implementar manualmente los tres modos de operación, sin delegar su lógica a bibliotecas criptográficas.
+- Implementar Hill con aritmética módulo 256 y utilizar `javax.crypto.Cipher` para las operaciones de bloque de AES y DES.
+- Investigar la generación, tamaño, uso y almacenamiento del vector de inicialización (IV).
+- Comparar visualmente las nueve combinaciones de algoritmo y modo, y verificar la recuperación exacta de los datos RGB.
 
-El objetivo general es desarrollar un programa que permita seleccionar:
 
-- Un **algoritmo de cifrado/descifrado**: Hill, AES o DES.
-- Un **modo de operación**: ECB (*Electronic Codebook*), CBC (*Cipher Block Chaining*) o CFB (*Cipher Feedback*).
+## Requisitos
 
-La finalidad es aplicar las combinaciones que resulten compatibles para cifrar y descifrar datos de imágenes. Parte del trabajo pendiente consiste en investigar y definir el **vector de inicialización (IV)** y su tratamiento en los modos que lo requieren.
+- JDK (se recomienda Java 17 o superior).
+- Git para control de versiones.
+- Bibliotecas estándar de Java (`java.awt.image`, `javax.imageio`, `javax.crypto`, `java.security`). No se requieren frameworks ni dependencias externas para la base.
 
-**Importante:** los algoritmos y modos anteriores son los previstos para el proyecto; no son funciones implementadas en el código actual. Hill necesitará una implementación y una adaptación de bloques definidas para el proyecto. DES se contempla con fines educativos: no es adecuado para proteger información real por su seguridad insuficiente. ECB tampoco debe considerarse un modo seguro para proteger imágenes reales, ya que puede revelar patrones.
-
-## 2. Requisitos para la práctica actual
-
-- Tener instalado un **JDK** con `javac` y `java` disponibles en la terminal.
-- Contar con una imagen de entrada llamada `bird.jpg`, ubicada en el mismo directorio desde el que se ejecuta el programa (o ajustar su ruta en el código).
-- No se necesitan dependencias externas para la manipulación básica: se utilizan clases incluidas en Java.
-
-### Archivos de la práctica
+## Estructura inicial
 
 ```text
-proyecto/
-├── Imagenes.java      # Programa de prueba de manejo de imágenes
-├── bird.jpg           # Imagen de entrada (aportada por quien ejecute el programa)
-├── README.md          # Documentación
-└── resultado.jpg      # Archivo generado al ejecutar el programa
+CifradoImagenes/
+├── src/
+│   ├── algoritmos/
+│   │   └── AlgoritmoCifrado.java
+│   ├── modos/
+│   │   └── ModoOperacion.java
+│   └── imagenes/
+│       └── Imagenes.java
+├── README.md
+└── .gitignore
 ```
 
-El esquema describe los archivos necesarios y el resultado esperado; **no implica que todos estén ya incorporados al repositorio**.
+`Imagenes.java` corresponde al ejercicio previo; al moverlo a `src/imagenes/` debe agregarse `package imagenes;` antes de los imports. Las clases Hill, AES, DES, ECB, CBC y CFB se añadirán conforme se implementen. No se crean clases abstractas ni paquetes adicionales hasta que exista una necesidad concreta.
 
-## 3. Compilación y ejecución
+## Contratos de trabajo
 
-Desde la terminal, dentro de la carpeta que contiene `Imagenes.java`:
+### Algoritmos de cifrado
 
-```bash
-javac Imagenes.java
-java Imagenes
-```
-
-El programa actual:
-
-1. Abre `bird.jpg`.
-2. Muestra en consola el ancho y el alto de la imagen.
-3. Obtiene el valor ARGB del píxel `(0, 0)` y lo imprime como entero decimal.
-4. Recorre los píxeles y convierte la imagen a escala de grises.
-5. Guarda la imagen modificada como `resultado.jpg`.
-6. Extrae los canales **RGB de la imagen ya modificada** en un `byte[]` y muestra su contenido en consola.
-
-**Nota:** el método `arregloBytes()` se llama *después* de modificar la imagen. Por tanto, el arreglo contiene los valores RGB de la versión en escala de grises, no los de la imagen original. La salida en consola puede ser muy extensa si la imagen tiene muchos píxeles.
-
-## 4. ¿Cómo se manejan las imágenes en Java?
-
-### 4.1. `BufferedImage` e `ImageIO`
-
-Las clases utilizadas son:
+Archivo `src/algoritmos/AlgoritmoCifrado.java`:
 
 ```java
-import java.awt.image.BufferedImage;
-import java.io.File;
-import java.io.IOException;
-import javax.imageio.ImageIO;
+package algoritmos;
+
+public interface AlgoritmoCifrado {
+    int obtenerTamanoBloque();
+    byte[] cifrarBloque(byte[] bloque);
+    byte[] descifrarBloque(byte[] bloque);
+}
 ```
 
-- **`BufferedImage`** representa una imagen en memoria y permite leer o modificar sus píxeles.
-- **`ImageIO`** permite leer y escribir imágenes utilizando los formatos compatibles con el entorno de Java.
-- **`File`** representa la ruta al archivo que se desea leer o crear.
-- **`IOException`** permite manejar errores relacionados con operaciones de entrada y salida.
+Cada implementación mantiene su clave internamente, recibida por constructor. Las funciones de cifrado y descifrado reciben exactamente un bloque y retornan un arreglo nuevo del mismo tamaño, sin modificar el original. Los bloques nulos o de longitud incorrecta se rechazan con `IllegalArgumentException`. El algoritmo no maneja padding ni IV. Su tamaño de bloque debe permanecer fijo para esa instancia.
 
-La lectura se realiza con:
+| Algoritmo | Tamaño del bloque | Representación propuesta de la clave |
+| --- | --- | --- |
+| Hill | n bytes | Matriz n × n invertible módulo 256 |
+| AES | 16 bytes | 16, 24 o 32 bytes |
+| DES | 8 bytes | 8 bytes (56 bits efectivos) |
+
+Para Hill se interpretan los bytes como valores de 0 a 255 mediante `& 0xFF`. El determinante de la matriz debe ser coprimo con 256 (impar). Para compatibilidad con PKCS#7, se admiten tamaños de bloque de 1 a 255 bytes.
+
+Para AES y DES se utilizarán las transformaciones `AES/ECB/NoPadding` y `DES/ECB/NoPadding`, exclusivamente para procesar bloques individuales. Las excepciones criptográficas de Java podrán envolverse en `IllegalArgumentException` para parámetros inválidos o `IllegalStateException` para errores internos, sin modificar el contrato. Las transformaciones CBC y CFB de Java podrán utilizarse como referencia en pruebas, no en la implementación de los modos.
+
+### Modos de operación
+
+Archivo `src/modos/ModoOperacion.java`:
+
+```java
+package modos;
+
+import algoritmos.AlgoritmoCifrado;
+
+public interface ModoOperacion {
+    byte[] cifrar(byte[] datos, AlgoritmoCifrado algoritmo, byte[] iv);
+    byte[] descifrar(byte[] datos, AlgoritmoCifrado algoritmo, byte[] iv);
+}
+```
+
+Los modos operan sobre el arreglo completo de bytes. Obtienen el tamaño de bloque mediante `algoritmo.obtenerTamanoBloque()` y utilizan exclusivamente los métodos de la interfaz. No modifican los datos ni el IV recibidos y retornan un arreglo nuevo. Los parámetros inválidos (datos o algoritmo nulos, IV inválido, longitud cifrada inválida o padding incorrecto) se rechazan con `IllegalArgumentException`.
+
+| Modo | IV | Padding | Descifrado |
+| --- | --- | --- | --- |
+| ECB | `null` | PKCS#7 | `descifrarBloque` |
+| CBC | Un bloque | PKCS#7 | `descifrarBloque` y XOR |
+| CFB | Un bloque | Ninguno | `cifrarBloque` y XOR |
+
+ECB y CBC agregan padding PKCS#7 incluso si los datos ya son múltiplos del bloque. El descifrado valida y retira el padding. CFB utilizará realimentación de bloque completo, truncando la salida del cifrador cuando el último segmento sea parcial. El resultado CFB tiene la misma longitud que los datos originales. Los modos aceptan datos originales de longitud arbitraria, incluso cero.
+
+### Vector de inicialización
+
+CBC y CFB requieren un IV impredecible y nuevo por cada cifrado, generado con `SecureRandom.nextBytes()`. Su longitud es igual al tamaño de bloque. El IV no es una clave ni necesita ser secreto, pero debe conservarse exactamente para descifrar. ECB no usa IV. Su implementación se realizará en una fase posterior.
+
+## Manejo de imágenes en Java
+
+### Lectura de una imagen
+
+`BufferedImage` representa una imagen en memoria y permite consultar sus dimensiones y valores de píxel. `ImageIO` permite leer y escribir imágenes.
 
 ```java
 BufferedImage imagen = ImageIO.read(new File("bird.jpg"));
-```
-
-Para conocer las dimensiones:
-
-```java
+if (imagen == null) {
+    throw new IOException("Formato de imagen no reconocido");
+}
 int ancho = imagen.getWidth();
 int alto = imagen.getHeight();
 ```
 
-Una imagen de `ancho × alto` contiene `ancho * alto` posiciones de píxel. En `getRGB(x, y)`, **`x` es la columna** y **`y` es la fila**; la esquina superior izquierda corresponde a `(0, 0)`.
+Imports necesarios para los ejemplos: `java.awt.image.BufferedImage`, `java.io.File`, `java.io.IOException` y `javax.imageio.ImageIO`.
 
-### 4.2. Píxeles y canales de color
+### Representación RGB y ARGB
 
-Un píxel RGB está formado por tres canales de color, normalmente representados con 8 bits cada uno:
-
-| Canal | Significado | Intervalo |
-| --- | --- | --- |
-| R | Rojo (*red*) | 0–255 |
-| G | Verde (*green*) | 0–255 |
-| B | Azul (*blue*) | 0–255 |
-
-En el modelo **ARGB** se añade un cuarto canal, **A (Alpha)**, para indicar transparencia u opacidad. Así, un píxel ARGB dispone de cuatro componentes de 8 bits, que suman **32 bits**.
-
-El método:
+`getRGB(x, y)` devuelve un entero de 32 bits organizado como ARGB: 8 bits de alfa, 8 de rojo, 8 de verde y 8 de azul. Para el proyecto se utilizarán solo los canales RGB.
 
 ```java
 int pixel = imagen.getRGB(x, y);
+int rojo = (pixel >> 16) & 0xFF;
+int verde = (pixel >> 8) & 0xFF;
+int azul = pixel & 0xFF;
 ```
 
-devuelve los cuatro componentes empaquetados en un `int` de la forma:
+El operador `>>` desplaza los bits y la máscara `& 0xFF` conserva únicamente los ocho bits de interés. Un `byte` de Java tiene signo (−128 a 127), pero conserva los ocho bits originales de un componente RGB; al interpretarlo como entero de 0 a 255 se usa `byte & 0xFF`.
 
-```text
-    A        R        G        B
-[8 bits] [8 bits] [8 bits] [8 bits]
-```
+### Conversión de la imagen a bytes
 
-El valor decimal de `pixel` puede ser negativo porque `int` es un tipo con signo; eso **no** significa que los canales de color sean negativos.
-
-### 4.3. Extraer los canales mediante desplazamientos y máscaras
-
-En el código se emplean las siguientes operaciones:
-
-```java
-int alpha = (pixel >> 24) & 0xFF;
-int red   = (pixel >> 16) & 0xFF;
-int green = (pixel >> 8)  & 0xFF;
-int blue  = pixel & 0xFF;
-```
-
-- **`>> n`** desplaza los bits hacia la derecha `n` posiciones para llevar el canal deseado a los 8 bits menos significativos.
-- **`&`** es el operador AND a nivel de bits.
-- **`0xFF`** es el número hexadecimal `FF`, equivalente a `255` en decimal y `11111111` en binario.
-- **`& 0xFF`** conserva únicamente los 8 bits menos significativos, eliminando los demás.
-
-Por ejemplo, si un píxel tiene el valor hexadecimal `0xFF3366CC`, sus canales son `A=255`, `R=51`, `G=102` y `B=204`.
-
-En este contexto, `>>` es válido porque la máscara elimina los bits superiores; también puede usarse `>>>` (desplazamiento a la derecha sin propagación del signo).
-
-### 4.4. Recorrer una imagen y modificar sus píxeles
-
-El programa original recorre cada posición con dos ciclos:
-
-```java
-for (int i = 0; i < ancho; i++) {
-    for (int j = 0; j < alto; j++) {
-        int pixel = imagen.getRGB(i, j);
-        // Procesamiento del píxel...
-    }
-}
-```
-
-Este orden es **por columnas**: se mantiene fija una columna y se recorren sus filas antes de pasar a la siguiente. Es válido, aunque es más frecuente recorrer primero las filas:
-
-```java
-for (int y = 0; y < alto; y++) {
-    for (int x = 0; x < ancho; x++) {
-        int pixel = imagen.getRGB(x, y);
-    }
-}
-```
-
-Para reconstruir correctamente una imagen a partir de los datos extraídos, **el orden de recorrido debe ser el mismo al extraer y al reconstruir**.
-
-En la práctica, la escala de grises se calcula mediante el promedio de los tres canales:
-
-```java
-int gris = (r + g + b) / 3;
-```
-
-Luego se construye un nuevo píxel con los tres canales iguales y Alpha opaco:
-
-```java
-int nuevoPixel = (255 << 24)
-               | (gris << 16)
-               | (gris << 8)
-               | gris;
-
-imagen.setRGB(i, j, nuevoPixel);
-```
-
-Aquí, **`<<`** desplaza los valores a la posición de su canal y **`|`** combina los bits para formar el nuevo píxel. Finalmente, `setRGB(x, y, valor)` **modifica el píxel de la imagen en memoria**.
-
-El resultado se guarda en un archivo mediante:
-
-```java
-ImageIO.write(imagen, "jpg", new File("resultado.jpg"));
-```
-
-> **Precisión:** el promedio `(r + g + b) / 3` es una transformación sencilla a grises, no una conversión basada en luminancia perceptual. Además, JPEG utiliza compresión con pérdida: si más adelante se requiere recuperar exactamente cada byte de una imagen procesada, convendrá usar una representación sin pérdida, como PNG, o conservar directamente los datos binarios.
-
-## 5. Convertir la imagen a un arreglo de bytes
-
-El método de la práctica es:
+La representación utilizada es `[R, G, B, R, G, B, ...]`, con `ancho * alto * 3` bytes. Se recomienda recorrer las filas de arriba abajo y cada fila de izquierda a derecha. El siguiente ejemplo describe la lógica de `arregloBytes`; debe mantenerse el mismo orden al reconstruir la imagen.
 
 ```java
 public static byte[] arregloBytes(BufferedImage imagen) {
     int ancho = imagen.getWidth();
     int alto = imagen.getHeight();
-
     byte[] datos = new byte[ancho * alto * 3];
-    int idx = 0;
+    int indice = 0;
 
-    for (int i = 0; i < ancho; i++) {
-        for (int j = 0; j < alto; j++) {
-            int pixel = imagen.getRGB(i, j);
-
-            int r = (pixel >> 16) & 0xFF;
-            int g = (pixel >> 8) & 0xFF;
-            int b = pixel & 0xFF;
-
-            datos[idx++] = (byte) r;
-            datos[idx++] = (byte) g;
-            datos[idx++] = (byte) b;
+    for (int y = 0; y < alto; y++) {
+        for (int x = 0; x < ancho; x++) {
+            int pixel = imagen.getRGB(x, y);
+            datos[indice++] = (byte) ((pixel >> 16) & 0xFF);
+            datos[indice++] = (byte) ((pixel >> 8) & 0xFF);
+            datos[indice++] = (byte) (pixel & 0xFF);
         }
     }
-
     return datos;
 }
 ```
 
-### 5.1. ¿Por qué `ancho * alto * 3`?
+También es posible representar cada píxel como un `int` ARGB, pero AES y DES trabajan con bytes y los bloques pueden atravesar límites de píxel. El arreglo de bytes evita conversiones adicionales al ejecutar los modos de operación.
 
-Se reserva espacio para **tres bytes por píxel** (R, G y B). Por ejemplo, una imagen de `100 × 50` necesita `100 * 50 * 3 = 15 000` bytes de datos RGB sin comprimir.
+### Reconstrucción de una imagen
 
-El resultado queda organizado como:
-
-```text
-[R1, G1, B1, R2, G2, B2, R3, G3, B3, ...]
-```
-
-`idx++` utiliza el índice actual y luego lo incrementa, de modo que los componentes se guardan en posiciones consecutivas.
-
-El método **no guarda Alpha**. Por tanto, si la imagen tiene transparencia, esta información no estará presente en el arreglo resultante.
-
-### 5.2. ¿Por qué convertir a `byte` y luego utilizar `& 0xFF`?
-
-En Java, `byte` es un entero de **8 bits con signo**, con valores de `-128` a `127`. Un canal RGB, en cambio, se interpreta entre `0` y `255`.
+La reconstrucción realizará el proceso inverso. A partir de las dimensiones originales y los bytes RGB se construirá un `BufferedImage` de tipo `TYPE_INT_RGB`.
 
 ```java
-byte dato = (byte) 200;
-System.out.println(dato);        // -56
-System.out.println(dato & 0xFF); // 200
+// Fragmento ilustrativo para un píxel, no implementación completa.
+int rojo = datos[indice++] & 0xFF;
+int verde = datos[indice++] & 0xFF;
+int azul = datos[indice++] & 0xFF;
+int pixel = (rojo << 16) | (verde << 8) | azul;
+imagen.setRGB(x, y, pixel);
 ```
 
-La conversión conserva los ocho bits. Al aplicar `& 0xFF` cuando se lee el byte, recuperamos su interpretación como valor sin signo.
+Los desplazamientos colocan los componentes en su posición y el operador OR (`|`) los combina en un entero. La imagen reconstruida se guardará preferentemente en PNG para no alterar los valores RGB mediante compresión con pérdida. Las pruebas previas de escala de grises y manipulación de píxeles son ejercicios independientes: no se convertirán las imágenes a gris antes de cifrarlas.
 
-Por ello, si se desea **imprimir los canales como números de 0 a 255**, es preferible:
+La recuperación exacta se refiere a los componentes RGB obtenidos después de leer la imagen, no a los bytes originales del archivo JPEG/PNG, metadatos o transparencia.
 
-```java
-for (byte b : datos) {
-    System.out.printf("%d ", b & 0xFF);
-}
+### Visualización y almacenamiento (pendiente)
+
+ECB y CBC pueden generar más bytes que la cantidad de componentes RGB debido al padding. La imagen PNG cifrada servirá únicamente para visualizar los primeros `ancho * alto * 3` bytes. Los datos cifrados completos, dimensiones, algoritmo, modo e IV se conservarán en un archivo separado; el formato exacto se definirá durante la integración. La clave no se guardará en ese archivo. No se descartará ningún byte necesario para descifrar.
+
+## Compilación de la base
+
+Desde la raíz del repositorio, en Linux, macOS o PowerShell:
+
+```sh
+javac -encoding UTF-8 -d out src/algoritmos/AlgoritmoCifrado.java src/modos/ModoOperacion.java
 ```
 
-### 5.3. ¿Por qué no guardar cada píxel como un `int`?
+Las interfaces no tienen método `main`, por lo que todavía no se ejecutan directamente. Si se conserva el ejercicio `Imagenes.java` con su método `main`, después de agregar su declaración de paquete puede compilarse y ejecutarse por separado:
 
-También es posible almacenar los píxeles completos en un arreglo de enteros:
-
-```java
-int[] pixeles = imagen.getRGB(
-    0, 0, ancho, alto, null, 0, ancho
-);
+```sh
+javac -encoding UTF-8 -d out src/imagenes/Imagenes.java
+java -cp out imagenes.Imagenes
 ```
 
-Este arreglo contiene **un valor ARGB por posición**. Es útil para manipular píxeles enteros, pero las API habituales de cifrado, como `Cipher.doFinal(...)` de Java, reciben arreglos de bytes (`byte[]`). Por eso conviene extraer los canales o convertir los enteros a bytes antes del cifrado.
+La prueba anterior utilizaba `bird.jpg` y generaba `resultado.jpg`; la ubicación efectiva de los archivos depende de las rutas que use el código existente y del directorio de ejecución. Cuando exista la clase principal del proyecto se documentará el comando de ejecución definitivo.
 
-No debe confundirse **el arreglo de bytes RGB de los píxeles** con **los bytes del archivo `.jpg` o `.png`**: los archivos tienen su propia codificación y pueden usar compresión.
+## Distribución del trabajo
 
-## 6. Relación con el cifrado de imágenes
+| Fase | Integrante 1 (modos e imágenes) | Integrante 2 (algoritmos) |
+| --- | --- | --- |
+| 0 | Acordar interfaces y estructura | Adaptar Hill al contrato |
+| 1 | XOR, padding y ECB; cifrador de prueba | Hill y pruebas de bloques |
+| 2 | CBC y generación de IV | AES |
+| 3 | CFB y pruebas | DES |
+| 4 | Reconstrucción y almacenamiento | Manejo de claves y menú |
+| 5 | Integrar y validar las nueve combinaciones | Integrar y validar las nueve combinaciones |
 
-El flujo previsto de procesamiento es:
+Cada integrante podrá trabajar independientemente: los algoritmos se prueban con bloques individuales y los modos con una implementación temporal reversible de `AlgoritmoCifrado` destinada exclusivamente a pruebas. Se añadirán métodos auxiliares y clases de prueba cuando se necesiten, no por adelantado.
 
-```text
-Imagen de entrada
-       |
-       v
-Lectura con ImageIO y BufferedImage
-       |
-       v
-Extracción de canales RGB -> byte[]
-       |
-       v
-Cifrado de bloques (algoritmo + modo de operación)
-       |
-       v
-Datos cifrados + información necesaria para descifrar
-       |
-       v
-Descifrado y recuperación de los bytes originales
-       |
-       v
-Reconstrucción de la imagen
+## Flujo de trabajo con Git
+
+Se mantendrá `main` como rama estable. Cada funcionalidad tendrá una rama breve, por ejemplo `feature/hill`, `feature/aes`, `feature/ecb` o `feature/cbc`.
+
+```sh
+git switch main
+git pull origin main
+git switch -c feature/ecb
+# Desarrollar y probar la funcionalidad.
+git add src/modos/
+git commit -m "feat: implementar modo ECB"
+git push -u origin feature/ecb
 ```
 
-Los algoritmos de cifrado no necesitan comprender los colores: reciben datos binarios. La reconstrucción consiste en reagrupar los bytes en canales, conservar las dimensiones de la imagen y respetar el orden en que se extrajeron.
+Crear un pull request a `main` cuando la funcionalidad compile y sus pruebas sean satisfactorias. Evitar cambiar las interfaces compartidas sin acuerdo de ambos integrantes. No subir archivos `.class`, salidas generadas ni claves reales. Un `.gitignore` básico puede incluir `out/`, `*.class` y `salida/`.
 
-Para la implementación futura habrá que definir, entre otras cuestiones:
+## Validación prevista
 
-- El formato utilizado para conservar **dimensiones, bytes cifrados y metadatos necesarios**.
-- El tratamiento del **relleno (*padding*)**, cuando corresponda.
-- Cómo generar y conservar el **IV** en CBC y CFB (ECB no utiliza IV).
-- Las condiciones para combinar cada algoritmo con cada modo.
-- Cómo conservar los bytes sin pérdidas durante el cifrado y descifrado.
+- [ ] Probar Hill, AES y DES con bloques de tamaño válido e inválido.
+- [ ] Implementar y probar ECB, CBC y CFB de forma independiente.
+- [ ] Verificar casos de longitud cero, múltiplos exactos y últimos bloques parciales.
+- [ ] Contrastar los resultados con casos esperados conocidos y, cuando corresponda, las transformaciones de referencia de Java.
+- [ ] Cifrar y descifrar una imagen con cada una de las nueve combinaciones.
+- [ ] Comparar los bytes originales y recuperados mediante `Arrays.equals`.
+- [ ] Comparar visualmente los patrones de las imágenes cifradas y el efecto de cambiar el IV.
 
-**Advertencia:** un texto cifrado puede tener una longitud distinta del arreglo RGB de entrada (por ejemplo, por el relleno de bloques). No siempre será posible convertirlo directamente en una imagen RGB con las dimensiones originales. Para garantizar el descifrado, deben conservarse los datos cifrados íntegros, no únicamente una representación visual de ellos.
+## Alcance de seguridad
 
-## 7. Próximos pasos
-
-Estos son objetivos **pendientes**, no características ya disponibles:
-
-1. Extraer los canales RGB de la imagen original antes de cualquier transformación visual.
-2. Reconstruir una imagen desde `byte[]` y verificar que sus valores RGB coincidan con los iniciales.
-3. Separar y procesar los datos en bloques de longitud definida.
-4. Implementar y probar los algoritmos Hill, AES y DES conforme al alcance académico.
-5. Incorporar los modos de operación ECB, CBC y CFB, incluidas las reglas sobre IV y relleno.
-6. Implementar el descifrado, la selección de algoritmo y modo, y las verificaciones de recuperación correcta.
-
-## 8. Consideraciones de la práctica
-
-- `ImageIO.read(...)` puede fallar o devolver `null` si el formato no es reconocido; antes de procesar se debería validar el resultado.
-- Si la imagen es grande, imprimir **todos** los bytes puede producir demasiada salida. Para depurar, conviene mostrar solo una muestra o estadísticas.
-- Para probar recuperaciones exactas, evita usar JPEG como formato intermedio; prefiere PNG o datos binarios sin pérdida.
-- El método actual convierte la misma instancia `BufferedImage` a escala de grises. Si se desea preservar la versión original en memoria, hay que extraer los datos **antes** de modificarla o crear una copia.
-- El orden de los píxeles, la cantidad de canales y sus dimensiones deben quedar definidos para reconstruir correctamente los datos.
-
----
-
-**Alcance de este README:** documentación del planteamiento del proyecto y de la primera práctica `Imagenes` en Java. Se actualizará conforme se incorporen las funcionalidades de cifrado y descifrado.
+El proyecto es educativo. Hill y DES no son adecuados para proteger información moderna, ECB revela patrones y los modos CBC/CFB no proporcionan autenticación por sí solos. No utilizar este proyecto para proteger información sensible en producción.
