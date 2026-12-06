@@ -6,17 +6,29 @@ import algoritmoscifradores.AlgoritmoCifrado;
  * de un conjunto de datos mediante un algoritmo
  * de cifrado por bloques.
  */
-public interface ModoOperacion {
 
-    byte[] cifrar(
+public abstract class ModoOperacion {
+
+    protected final AlgoritmoCifrado algoritmo;
+
+    protected ModoOperacion(AlgoritmoCifrado algoritmo) {
+
+        if (algoritmo == null) {
+            throw new IllegalArgumentException(
+                "El algoritmo de cifrado no puede ser nulo"
+            );
+        }
+
+        this.algoritmo = algoritmo;
+    }
+
+    public abstract byte[]  manejarCifrado(
         byte[] datos,
-        AlgoritmoCifrado algoritmo,
-        byte[] vector_inicializacion
+        byte[] vectorInicializacion
     );
 
-    byte[] descifrar(
+    public abstract byte[] manejarDescifrado(
         byte[] datos,
-        AlgoritmoCifrado algoritmo,
-        byte[] vector_inicializacion
+        byte[] vectorInicializacion
     );
 }

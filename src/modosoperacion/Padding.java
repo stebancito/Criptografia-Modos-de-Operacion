@@ -12,13 +12,11 @@ public class Padding {
     public static byte[] generarPadding(byte[] datos, int tamBloque) {
 
         if (datos == null) {
-            throw new IllegalArgumentException(
-                "El arreglo de datos no puede ser nulo");
+            throw new IllegalArgumentException("El arreglo de datos no puede ser nulo");
         }
 
         if (tamBloque < 1 || tamBloque > 255) {
-            throw new IllegalArgumentException(
-                "El tamaño de bloque debe estar entre 1 y 255");
+            throw new IllegalArgumentException("El tamaño de bloque debe estar entre 1 y 255");
         }
 
         int tamDatos = datos.length;
