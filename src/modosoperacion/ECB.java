@@ -76,9 +76,7 @@ public class ECB extends ModoOperacion {
             System.arraycopy(bloqueDecifrado, 0, decifrado, i, tamBloque);
         }
 
-        byte[] datosSinPadding = Padding.eliminarPadding(
-            decifrado, tamBloque
-        );
+        byte[] datosSinPadding = Padding.eliminarPadding(decifrado, tamBloque);
 
         return datosSinPadding;
     }
