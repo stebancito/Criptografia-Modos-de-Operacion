@@ -1,7 +1,7 @@
 package test;
 
 import java.util.Arrays;
-import algoritmoscifradores.AlgoritmoCifrado;
+import algoritmoscifradores.AlgoritmoCifradoBloques;
 import modosoperacion.ECB;
 
 public class PruebaECB {
@@ -198,7 +198,7 @@ public class PruebaECB {
 
         ejecutarPrueba(nombre, () -> {
 
-            AlgoritmoCifrado algoritmo =
+            AlgoritmoCifradoBloques algoritmo =
                 new AlgoritmoPrueba(tamBloque);
 
             ECB ecb = new ECB(algoritmo);
@@ -351,7 +351,7 @@ public class PruebaECB {
 
     private static void probarAlgoritmosDefectuosos() {
 
-        AlgoritmoCifrado algoritmoNulo =
+        AlgoritmoCifradoBloques algoritmoNulo =
             new AlgoritmoPrueba(4) {
 
                 @Override
@@ -383,7 +383,7 @@ public class PruebaECB {
             )
         );
 
-        AlgoritmoCifrado algoritmoLongitudIncorrecta =
+        AlgoritmoCifradoBloques algoritmoLongitudIncorrecta =
             new AlgoritmoPrueba(4) {
 
                 @Override
@@ -416,7 +416,7 @@ public class PruebaECB {
             )
         );
 
-        AlgoritmoCifrado algoritmoTamanoInvalido =
+        AlgoritmoCifradoBloques algoritmoTamanoInvalido =
             new AlgoritmoPrueba(4) {
 
                 @Override

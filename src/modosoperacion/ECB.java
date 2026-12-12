@@ -1,11 +1,11 @@
 package modosoperacion;
 
-import algoritmoscifradores.AlgoritmoCifrado;
+import algoritmoscifradores.AlgoritmoCifradoBloques;
 import java.util.Arrays;
 
 public class ECB extends ModoOperacion {
 
-    public ECB(AlgoritmoCifrado algoritmo) {
+    public ECB(AlgoritmoCifradoBloques algoritmo) {
         super(algoritmo);
     }
 

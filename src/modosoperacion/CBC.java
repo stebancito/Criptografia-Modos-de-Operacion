@@ -1,11 +1,11 @@
 package modosoperacion;
 
-import algoritmoscifradores.AlgoritmoCifrado;
+import algoritmoscifradores.AlgoritmoCifradoBloques;
 
 public class CBC extends ModoOperacion {
     // Implementacion manual de CBC
 
-    public CBC(AlgoritmoCifrado algoritmo) {
+    public CBC(AlgoritmoCifradoBloques algoritmo) {
         super(algoritmo);
     }
 

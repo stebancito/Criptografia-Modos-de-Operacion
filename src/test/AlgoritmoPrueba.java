@@ -1,8 +1,8 @@
 package test;
 
-import algoritmoscifradores.AlgoritmoCifrado;
+import algoritmoscifradores.AlgoritmoCifradoBloques;
 
-public class AlgoritmoPrueba implements AlgoritmoCifrado {
+public class AlgoritmoPrueba implements AlgoritmoCifradoBloques {
 
     private final int tamBloque;
 

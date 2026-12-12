@@ -3,7 +3,7 @@ package modosoperacion;
 public class CFB extends ModoOperacion {
     // Implementacion manual de CFB
 
-    public CFB(algoritmoscifradores.AlgoritmoCifrado algoritmo) {
+    public CFB(algoritmoscifradores.AlgoritmoCifradoBloques algoritmo) {
         super(algoritmo);
     }
 

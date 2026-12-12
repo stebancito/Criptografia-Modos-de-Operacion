@@ -1,6 +1,6 @@
 package algoritmoscifradores;
-import algoritmosCifradores.AlgoritmoCifrado;
+import algoritmosCifradores.AlgoritmoCifradoBloques;
 
-public class HILL implements AlgoritmoCifrado {
+public class HILL implements AlgoritmoCifradoBloques {
     // Implementacion de Hill
 }

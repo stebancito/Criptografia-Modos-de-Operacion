@@ -1,5 +1,5 @@
 package modosoperacion;
-import algoritmoscifradores.AlgoritmoCifrado;
+import algoritmoscifradores.AlgoritmoCifradoBloques;
 
 /**
  * Define las operaciones de cifrado y descifrado
@@ -9,9 +9,9 @@ import algoritmoscifradores.AlgoritmoCifrado;
 
 public abstract class ModoOperacion {
 
-    protected final AlgoritmoCifrado algoritmo;
+    protected final AlgoritmoCifradoBloques algoritmo;
 
-    protected ModoOperacion(AlgoritmoCifrado algoritmo) {
+    protected ModoOperacion(AlgoritmoCifradoBloques algoritmo) {
 
         if (algoritmo == null) {
             throw new IllegalArgumentException(

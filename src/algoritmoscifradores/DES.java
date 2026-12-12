@@ -1,7 +1,7 @@
 package algoritmoscifradores;
-import algoritmoscifradores.AlgoritmoCifrado;
+import algoritmoscifradores.AlgoritmoCifradoBloques;
 
-public class DES implements AlgoritmoCifrado {
+public class DES implements AlgoritmoCifradoBloques {
     // Implementacion de DES
     
 }

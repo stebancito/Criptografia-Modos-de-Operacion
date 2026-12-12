@@ -1,13 +1,13 @@
 package test;
 
-import algoritmoscifradores.AlgoritmoCifrado;
-import modosoperacion.CFB;
-import modosoperacion.VectorInicializacion;
+import algoritmoscifradores.AlgoritmoCifradoBloques;
 import java.util.Arrays;
 import java.util.Random;
 import javax.crypto.Cipher;
 import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
+import modosoperacion.CFB;
+import modosoperacion.VectorInicializacion;
 
 public class PruebaCFB {
     private static int exitosas, fallidas;
@@ -31,7 +31,7 @@ public class PruebaCFB {
         for (int tam : new int[]{1, 3, 4, 8, 16, 255, 256}) {
             prueba("Tamanos variables: bloque de " + tam + " bytes", () -> {
                 // AlgoritmoPrueba limita el tamano a 255. CFB no tiene ese limite.
-                AlgoritmoCifrado algoritmo = tam <= 255 ? new AlgoritmoPrueba(tam) : soloCifrado(tam);
+                AlgoritmoCifradoBloques algoritmo = tam <= 255 ? new AlgoritmoPrueba(tam) : soloCifrado(tam);
                 CFB cfb = new CFB(algoritmo);
                 byte[] iv = VectorInicializacion.generarIV(tam);
                 for (int n : new int[]{0, 1, tam - 1, tam, tam + 1, 2 * tam, 3 * tam + 2}) {
@@ -80,7 +80,7 @@ public class PruebaCFB {
         });
         prueba("No se utiliza descifrarBloque y hay una llamada por bloque", () -> {
             int[] llamadas = {0};
-            AlgoritmoCifrado algoritmo = new AlgoritmoPrueba(4) {
+            AlgoritmoCifradoBloques algoritmo = new AlgoritmoPrueba(4) {
                 @Override public byte[] cifrarBloque(byte[] bloque) {
                     llamadas[0]++;
                     return super.cifrarBloque(bloque);
@@ -174,8 +174,8 @@ public class PruebaCFB {
     }
 
     // Cifrador ficticio sin la restriccion de PKCS#7 y sin funcion inversa.
-    private static AlgoritmoCifrado soloCifrado(int tam) {
-        return new AlgoritmoCifrado() {
+    private static AlgoritmoCifradoBloques soloCifrado(int tam) {
+        return new AlgoritmoCifradoBloques() {
             public int obtenerTamanoBloque() { return tam; }
             public byte[] cifrarBloque(byte[] bloque) {
                 exigir(bloque.length == tam, "Longitud del bloque");
@@ -195,7 +195,7 @@ public class PruebaCFB {
         SecretKeySpec llave = new SecretKeySpec(clave, "AES");
         Cipher bloqueAES = Cipher.getInstance("AES/ECB/NoPadding");
         bloqueAES.init(Cipher.ENCRYPT_MODE, llave);
-        CFB cfb = new CFB(new AlgoritmoCifrado() {
+        CFB cfb = new CFB(new AlgoritmoCifradoBloques() {
             public int obtenerTamanoBloque() { return 16; }
             public byte[] cifrarBloque(byte[] bloque) {
                 try { return bloqueAES.doFinal(bloque); }

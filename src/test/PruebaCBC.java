@@ -1,11 +1,11 @@
 package test;
 
+import algoritmoscifradores.AlgoritmoCifradoBloques;
 import java.util.Arrays;
 import java.util.Random;
 import javax.crypto.Cipher;
-import javax.crypto.spec.SecretKeySpec;
 import javax.crypto.spec.IvParameterSpec;
-import algoritmoscifradores.AlgoritmoCifrado;
+import javax.crypto.spec.SecretKeySpec;
 import modosoperacion.CBC;
 import modosoperacion.VectorInicializacion;
 
@@ -149,7 +149,7 @@ public class PruebaCBC {
         new Random(43).nextBytes(iv);
         new Random(44).nextBytes(datos);
         SecretKeySpec llave = new SecretKeySpec(clave, "AES");
-        AlgoritmoCifrado aes = new AlgoritmoCifrado() {
+        AlgoritmoCifradoBloques aes = new AlgoritmoCifradoBloques() {
             @Override public int obtenerTamanoBloque() { return 16; }
             @Override public byte[] cifrarBloque(byte[] bloque) { return transformar(bloque, Cipher.ENCRYPT_MODE); }
             @Override public byte[] descifrarBloque(byte[] bloque) { return transformar(bloque, Cipher.DECRYPT_MODE); }
