@@ -1,11 +1,13 @@
 package algoritmoscifradores;
+import java.security.GeneralSecurityException;
 import javax.crypto.Cipher;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 
 public class DES implements AlgoritmoCifradoBloques {
 
-    private SecretKey llave;
+    private final Cipher cifrador;
+    private final Cipher descifrador;
 
     public DES(byte[] llave) {
 
@@ -19,7 +21,19 @@ public class DES implements AlgoritmoCifradoBloques {
             );
         }
     
-        this.llave = new SecretKeySpec(llave, "DES");
+        SecretKey llaveSecreta = new SecretKeySpec(llave, "DES");
+
+        // Preparar los cifradores una sola vez por instancia.
+        try {
+            cifrador = Cipher.getInstance("DES/ECB/NoPadding");
+            cifrador.init(Cipher.ENCRYPT_MODE, llaveSecreta);
+
+            descifrador = Cipher.getInstance("DES/ECB/NoPadding");
+            descifrador.init(Cipher.DECRYPT_MODE, llaveSecreta);
+
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("Error al inicializar DES", e);
+        }
     }
 
     @Override
@@ -42,13 +56,9 @@ public class DES implements AlgoritmoCifradoBloques {
         validarBloque(bloque);
 
         try {
-            Cipher cipher = Cipher.getInstance("DES/ECB/NoPadding");
+            return cifrador.doFinal(bloque);
 
-            cipher.init(Cipher.ENCRYPT_MODE, llave);
-
-            return cipher.doFinal(bloque);
-
-        } catch (Exception e) {
+        } catch (GeneralSecurityException e) {
             throw new IllegalStateException("Error al cifrar el bloque", e);
         }
     }
@@ -59,13 +69,9 @@ public class DES implements AlgoritmoCifradoBloques {
         validarBloque(bloque);
 
         try {
-            Cipher cipher = Cipher.getInstance("DES/ECB/NoPadding");
+            return descifrador.doFinal(bloque);
 
-            cipher.init(Cipher.DECRYPT_MODE, llave);
-
-            return cipher.doFinal(bloque);
-
-        } catch (Exception e) {
+        } catch (GeneralSecurityException e) {
             throw new IllegalStateException("Error al descifrar el bloque", e);
         }
     }

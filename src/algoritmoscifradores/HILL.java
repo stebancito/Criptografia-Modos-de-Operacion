@@ -2,7 +2,8 @@ package algoritmoscifradores;
 
 public class HILL implements AlgoritmoCifradoBloques {
     // Implementacion de Hill
-    private int[][] llave;
+    private final int[][] llave;
+    private final int[][] llaveInversa;
 
     public HILL(int [][] llave){
         
@@ -27,9 +28,11 @@ public class HILL implements AlgoritmoCifradoBloques {
             }
         }
 
-        if(!esInvertible()){
+        if(!esInvertible(this.llave)){
             throw new IllegalArgumentException("La matriz no es invertible mod 256");
         }
+
+        llaveInversa = calcularMatrizInversa();
 
         if (!verificarMatrizInversa()) {
             throw new IllegalArgumentException("Error al calcular la matriz inversa");
@@ -37,7 +40,7 @@ public class HILL implements AlgoritmoCifradoBloques {
 
     }
 
-    private long calcularDeterminante(){
+    private static long calcularDeterminante(int[][] llave){
         long primeraParte = llave[0][0]*(
             llave[1][1]*llave[2][2]-
             llave[1][2]*llave[2][1]
@@ -53,8 +56,8 @@ public class HILL implements AlgoritmoCifradoBloques {
         return primeraParte-segundaParte+terceraParte;
     }
 
-    private boolean esInvertible(){
-        return calcularDeterminante()%2!=0;
+    static boolean esInvertible(int[][] llave){
+        return calcularDeterminante(llave)%2!=0;
     }
 
     private int inversoModular(int numero){
@@ -129,7 +132,7 @@ public class HILL implements AlgoritmoCifradoBloques {
     }
 
     private int[][] calcularMatrizInversa(){
-        int determinante = (int) calcularDeterminante();
+        int determinante = (int) calcularDeterminante(llave);
         int inversoDeterminante = inversoModular(determinante);
         int[][] adjunta = calcularMatrizAdjunta();
         int[][] inversa = new int[3][3];
@@ -163,8 +166,7 @@ public class HILL implements AlgoritmoCifradoBloques {
     }
 
     private boolean verificarMatrizInversa() {
-        int[][] inversa = calcularMatrizInversa();
-        int[][] resultado = multiplicarMatrices(llave, inversa);
+        int[][] resultado = multiplicarMatrices(llave, llaveInversa);
 
         for(int i = 0; i < 3; i++){
             for(int j = 0; j < 3; j++){
@@ -190,59 +192,29 @@ public class HILL implements AlgoritmoCifradoBloques {
     @Override
     public byte[] cifrarBloque(byte[] bloque) {
         validarBloque(bloque);
-
-        int[] vector = new int[3];
-
-        for (int i = 0; i < 3; i++) {
-            vector[i] = bloque[i] & 0xFF;
-        }
-
-        int[] resultado = new int[3];
-
-        for (int i = 0; i < 3; i++) {
-            int suma=0;
-            for (int j = 0; j < 3; j++) {
-                suma += llave[i][j] * vector[j];
-            }
-            resultado[i] = suma % 256;
-        }
-
-        byte[] bloqueCifrado = new byte[3];
-
-        for (int i = 0; i < 3; i++) {
-            bloqueCifrado[i] = (byte) resultado[i];
-        }
-
-        return bloqueCifrado;
-    }   
+        return multiplicarBloque(llave, bloque);
+    }
 
     @Override
     public byte[] descifrarBloque(byte[] bloque) {
         validarBloque(bloque);
-        int[][] inversa = calcularMatrizInversa();
-        int[] vector = new int[3];
+        return multiplicarBloque(llaveInversa, bloque);
+    }
 
-        for (int i = 0; i < 3; i++) {
-            vector[i] = bloque[i] & 0xFF;
-        }
-
-        int[] resultado = new int[3];
+    // La operacion es la misma; solo cambia la matriz utilizada.
+    private byte[] multiplicarBloque(int[][] matriz, byte[] bloque) {
+        byte[] resultado = new byte[3];
 
         for (int i = 0; i < 3; i++) {
             int suma = 0;
             for (int j = 0; j < 3; j++) {
-                suma += inversa[i][j] * vector[j];
+                suma += matriz[i][j] * (bloque[j] & 0xFF);
             }
-            resultado[i] = suma % 256;
+            resultado[i] = (byte) (suma % 256);
         }
 
-        byte[] bloqueDescifrado = new byte[3];
-        for (int i = 0; i < 3; i++) {
-            bloqueDescifrado[i] = (byte) resultado[i];
-        }
-        return bloqueDescifrado;
+        return resultado;
     }
-    
 
     private void validarBloque(byte[] bloque) {
         if (bloque == null || bloque.length != obtenerTamanoBloque()) {
