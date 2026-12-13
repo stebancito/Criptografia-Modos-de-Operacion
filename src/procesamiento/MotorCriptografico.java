@@ -1,23 +1,21 @@
 package procesamiento;
 
 import algoritmoscifradores.AES;
+import algoritmoscifradores.AlgoritmoCifradoBloques;
 import algoritmoscifradores.DES;
 import algoritmoscifradores.HILL;
-import algoritmoscifradores.AlgoritmoCifradoBloques;
-import manejoarchivos.Archivos;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.io.IOException;
+import java.util.Arrays;
 import manejoarchivos.ArchivoCifrado;
+import manejoarchivos.Archivos;
 import manejoimagenes.Imagenes;
 import modosoperacion.CBC;
 import modosoperacion.CFB;
 import modosoperacion.ECB;
 import modosoperacion.ModoOperacion;
 import modosoperacion.VectorInicializacion;
-
-import java.awt.image.BufferedImage;
-import java.io.File;
-import java.io.IOException;
-import java.util.Arrays;
-import java.util.Locale;
 
 public class MotorCriptografico {
 
@@ -43,12 +41,12 @@ public class MotorCriptografico {
         // Ciframos datos con el modo de oepración
         byte[] cifrado = operacion.manejarCifrado(datos, iv);
 
-        return new ArchivoCifrado(nombreAlgoritmo, modo,
-                new File(ruta).getName(), hashOriginal, iv, cifrado);
+        return new ArchivoCifrado(nombreAlgoritmo, modo, new File(ruta).getName(), hashOriginal, iv, cifrado);
     }
 
     // Devuelve los bytes originales solo si el hash coincide.
     public static byte[] descifrarArchivo(ArchivoCifrado archivo, AlgoritmoCifradoBloques algoritmo) {
+        
         if (archivo == null) {
             throw new IllegalArgumentException("El archivo cifrado no puede ser nulo");
         }
@@ -56,10 +54,12 @@ public class MotorCriptografico {
             throw new IllegalArgumentException("El algoritmo no corresponde al archivo cifrado");
         }
 
-        // Recuperamos parametros del cifrado del archivo
+        // Recuperamos parámetros del cifrado del archivo
         String modo = archivo.getModoOperacion();
         ModoOperacion operacion = crearModo(algoritmo, modo);
         byte[] iv = modo.equals("ECB") ? null : archivo.getVectorInicializacion();
+
+        // Desciframos
         byte[] datos = operacion.manejarDescifrado(archivo.getDatosCifrados(), iv);
 
         if (!Arrays.equals(archivo.getHashOriginal(), Hash.calcularSHA256(datos))) {
