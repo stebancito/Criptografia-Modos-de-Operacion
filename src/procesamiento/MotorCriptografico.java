@@ -2,6 +2,8 @@ package procesamiento;
 
 import algoritmoscifradores.AES;
 import algoritmoscifradores.AlgoritmoCifradoBloques;
+import algoritmoscifradores.AlgoritmoCifradoAsimetrico;
+import algoritmoscifradores.RSA;
 import algoritmoscifradores.DES;
 import algoritmoscifradores.HILL;
 import java.awt.image.BufferedImage;
@@ -62,38 +64,73 @@ public class MotorCriptografico {
         // Desciframos
         byte[] datos = operacion.manejarDescifrado(archivo.getDatosCifrados(), iv);
 
-        if (!Arrays.equals(archivo.getHashOriginal(), Hash.calcularSHA256(datos))) {
-            throw new IllegalStateException("El SHA-256 no coincide. No se pudo verificar la recuperación");
+        verificarHash(archivo.getHashOriginal(), datos);
+        return datos;
+    }
+
+    // RSA se procesa de forma independiente: no utiliza modo ni IV.
+    public static ArchivoCifrado cifrarArchivo(String ruta, AlgoritmoCifradoAsimetrico algoritmo) throws IOException {
+        validarAsimetrico(algoritmo);
+        byte[] datos = Archivos.leerArchivo(ruta);
+        byte[] hashOriginal = Hash.calcularSHA256(datos);
+        byte[] cifrado = algoritmo.cifrar(datos);
+        return new ArchivoCifrado("RSA", "NINGUNO", new File(ruta).getName(), hashOriginal, null, cifrado);
+    }
+
+    public static byte[] descifrarArchivo(ArchivoCifrado archivo, AlgoritmoCifradoAsimetrico algoritmo) {
+        validarAsimetrico(algoritmo);
+        if (archivo == null || !"RSA".equals(archivo.getAlgoritmo())) {
+            throw new IllegalArgumentException("Se requiere un archivo cifrado con RSA");
         }
+        byte[] datos = algoritmo.descifrar(archivo.getDatosCifrados());
+        verificarHash(archivo.getHashOriginal(), datos);
         return datos;
     }
 
     public static ResultadoRGB demostrarRGB(BufferedImage imagen, AlgoritmoCifradoBloques algoritmo, String modo) throws IOException {
-        // Extraemos parametros de cifrado e imagen
         modo = normalizarModo(modo);
         ModoOperacion operacion = crearModo(algoritmo, modo);
         byte[] rgb = Imagenes.extraerRGB(imagen);
-        int ancho = imagen.getWidth();
-        int alto = imagen.getHeight();
-
-        // Generar un IV nuevo e independiente
         byte[] iv = generarIV(algoritmo, modo);
         byte[] cifrado = operacion.manejarCifrado(rgb, iv);
+        byte[] recuperado = operacion.manejarDescifrado(cifrado, iv);
+        return construirResultadoRGB(imagen, rgb, cifrado, recuperado);
+    }
+
+    public static ResultadoRGB demostrarRGB(BufferedImage imagen, AlgoritmoCifradoAsimetrico algoritmo) throws IOException {
+        validarAsimetrico(algoritmo);
+        byte[] rgb = Imagenes.extraerRGB(imagen);
+        byte[] cifrado = algoritmo.cifrar(rgb);
+        byte[] recuperado = algoritmo.descifrar(cifrado);
+        return construirResultadoRGB(imagen, rgb, cifrado, recuperado);
+    }
+
+    private static ResultadoRGB construirResultadoRGB(BufferedImage imagen, byte[] rgb,
+            byte[] cifrado, byte[] recuperado) throws IOException {
+        int ancho = imagen.getWidth();
+        int alto = imagen.getHeight();
         if (cifrado.length < rgb.length) {
             throw new IllegalStateException("Longitud cifrada insuficiente para la vista RGB");
         }
-
-        // Recortar únicamente la copia destinada a la vista previa.
+        // La vista previa utiliza una copia. El descifrado usa todos los bytes.
         byte[] vista = Arrays.copyOf(cifrado, rgb.length);
         BufferedImage imagenCifrada = Imagenes.reconstruirImagen(vista, ancho, alto);
-
-        // Para descifrar se usa el arreglo COMPLETO y el IV de esta operación.
-        byte[] recuperado = operacion.manejarDescifrado(cifrado, iv);
         BufferedImage imagenRecuperada = Imagenes.reconstruirImagen(recuperado, ancho, alto);
         boolean coinciden = Arrays.equals(Hash.calcularSHA256(rgb),
                 Hash.calcularSHA256(Imagenes.extraerRGB(imagenRecuperada)));
-
         return new ResultadoRGB(imagenCifrada, imagenRecuperada, coinciden);
+    }
+
+    private static void validarAsimetrico(AlgoritmoCifradoAsimetrico algoritmo) {
+        if (!(algoritmo instanceof RSA)) {
+            throw new IllegalArgumentException("Algoritmo asimétrico no soportado");
+        }
+    }
+
+    private static void verificarHash(byte[] hashOriginal, byte[] datos) {
+        if (!Arrays.equals(hashOriginal, Hash.calcularSHA256(datos))) {
+            throw new IllegalStateException("El SHA-256 no coincide. No se pudo verificar la recuperación");
+        }
     }
 
     private static String normalizarModo(String modo) {

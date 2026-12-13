@@ -8,6 +8,8 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.IOException;
+import java.math.BigInteger;
+import java.nio.file.Files;
 import java.util.HexFormat;
 import java.util.Locale;
 import java.util.concurrent.Callable;
@@ -26,11 +28,12 @@ import procesamiento.MotorCriptografico;
 public class VentanaPrincipal extends JFrame {
 
     // Componentes de la interfaz
-    private final JComboBox<String> algoritmos = new JComboBox<>(new String[]{"HILL", "DES", "AES"});
+    private final JComboBox<String> algoritmos = new JComboBox<>(new String[]{"HILL", "DES", "AES", "RSA"});
     private final JComboBox<String> modos = new JComboBox<>(new String[]{"ECB", "CBC", "CFB"});
     private final JComboBox<Integer> bitsAES = new JComboBox<>(new Integer[]{128, 192, 256});
 
     private final JTextArea llave = new JTextArea(3, 20);
+    private final JLabel etiquetaLlave = new JLabel("Llave (hexadecimal o matriz Hill)");
 
     private final JLabel informacion = new JLabel("Sin imagen seleccionada");
     private final JLabel informacionEnc = new JLabel("Sin archivo cifrado");
@@ -44,6 +47,8 @@ public class VentanaPrincipal extends JFrame {
     private final JButton abrir = new JButton("Abrir imagen");
     private final JButton importar = new JButton("Abrir archivo .enc");
     private final JButton generar = new JButton("Generar llave");
+    private final JButton cargarLlave = new JButton("Abrir llave");
+    private final JButton guardarLlave = new JButton("Guardar llave");
     private final JButton cifrar = new JButton("Cifrar archivo");
     private final JButton demostrar = new JButton("Visualizar cifrado RGB");
     private final JButton descifrar = new JButton("Descifrar archivo");
@@ -108,6 +113,7 @@ public class VentanaPrincipal extends JFrame {
         algoritmos.setSelectedItem("AES");
         modos.setSelectedItem("CBC");
         conectarEventos();
+        actualizarConfiguracionAlgoritmo();
         actualizarBotones();
     }
 
@@ -156,7 +162,7 @@ public class VentanaPrincipal extends JFrame {
 
         // Panel de llave con scroll y botón de generar
         JPanel panelLlave = new JPanel(new BorderLayout(0, 3));
-        panelLlave.add(new JLabel("Llave (hexadecimal o matriz Hill)"), BorderLayout.NORTH);
+        panelLlave.add(etiquetaLlave, BorderLayout.NORTH);
         llave.setLineWrap(true);
         llave.setWrapStyleWord(false);
         llave.setFont(new Font(Font.MONOSPACED, Font.PLAIN, Math.max(14, informacion.getFont().getSize())));
@@ -164,7 +170,11 @@ public class VentanaPrincipal extends JFrame {
         llave.setColumns(12);
         llave.setToolTipText("Llave visible para la práctica. No compartir llaves secretas.");
         panelLlave.add(new JScrollPane(llave), BorderLayout.CENTER);
-        panelLlave.add(generar, BorderLayout.SOUTH);
+        JPanel botonesLlave = new JPanel(new GridLayout(1, 3, 4, 0));
+        botonesLlave.add(generar);
+        botonesLlave.add(cargarLlave);
+        botonesLlave.add(guardarLlave);
+        panelLlave.add(botonesLlave, BorderLayout.SOUTH);
         parametros.add(panelLlave, BorderLayout.CENTER);
         panel.add(parametros);
 
@@ -178,7 +188,7 @@ public class VentanaPrincipal extends JFrame {
         acciones.add(guardarRGB);
         JPanel operaciones = new JPanel(new BorderLayout(0, 4));
         operaciones.add(acciones, BorderLayout.CENTER);
-        operaciones.add(new JLabel("RSA: pendiente de integración"), BorderLayout.SOUTH);
+        operaciones.add(new JLabel("RSA: uso académico, sin OAEP"), BorderLayout.SOUTH);
         panel.add(operaciones);
         return panel;
     }
@@ -233,6 +243,8 @@ public class VentanaPrincipal extends JFrame {
         abrir.addActionListener(e -> abrirImagen());
         importar.addActionListener(e -> abrirCifrado());
         generar.addActionListener(e -> intentar(this::generarLlave));
+        cargarLlave.addActionListener(e -> intentar(this::abrirLlave));
+        guardarLlave.addActionListener(e -> intentar(this::exportarLlave));
         cifrar.addActionListener(e -> intentar(this::cifrarArchivo));
         demostrar.addActionListener(e -> intentar(this::demostrarRGB));
         descifrar.addActionListener(e -> intentar(this::descifrarArchivo));
@@ -244,6 +256,7 @@ public class VentanaPrincipal extends JFrame {
         salir.addActionListener(e -> salirAplicacion());
         algoritmos.addActionListener(e -> {
             llave.setText("");
+            actualizarConfiguracionAlgoritmo();
             actualizarBotones();
         });
         bitsAES.addActionListener(e -> {
@@ -257,6 +270,25 @@ public class VentanaPrincipal extends JFrame {
 
     private String modoSeleccionado() {
         return (String) modos.getSelectedItem();
+    }
+
+    private boolean esRSA() {
+        return "RSA".equals(algoritmoSeleccionado());
+    }
+
+    private void actualizarConfiguracionAlgoritmo() {
+        if (esRSA()) {
+            modos.setModel(new DefaultComboBoxModel<>(new String[]{"NINGUNO"}));
+            etiquetaLlave.setText("RSA (pública / privada en hexadecimal)");
+            llave.setToolTipText("Una línea por llave: publica: e n o privada: d n. Valores hexadecimales.");
+        } else {
+            if (modos.getItemCount() == 1) {
+                modos.setModel(new DefaultComboBoxModel<>(new String[]{"ECB", "CBC", "CFB"}));
+                modos.setSelectedItem("CBC");
+            }
+            etiquetaLlave.setText("Llave (hexadecimal o matriz Hill)");
+            llave.setToolTipText("Llave visible para la práctica. No compartir llaves secretas.");
+        }
     }
 
     private void abrirImagen() {
@@ -290,10 +322,6 @@ public class VentanaPrincipal extends JFrame {
         if (selector.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
         File archivo = selector.getSelectedFile();
         ejecutar("Leyendo archivo cifrado...", () -> GestorArchivoCifrado.cargar(archivo.getPath()), resultado -> {
-            if (resultado.getAlgoritmo().equals("RSA")) {
-                mostrarError(new IllegalArgumentException("RSA aún no está integrado en la interfaz"));
-                return;
-            }
             archivoOriginal = null;
             imagenOriginal = null;
             limpiarResultados();
@@ -345,6 +373,15 @@ public class VentanaPrincipal extends JFrame {
     }
 
     private void generarLlave() {
+        if (esRSA()) {
+            // Generar primos puede tardar; se utiliza el mismo SwingWorker de la aplicación.
+            ejecutar("Generando llaves RSA...", () -> RSA.generarParLlaves(1024), par -> {
+                llave.setText(llaveRSATexto("publica", par.publica) + "\n" + llaveRSATexto("privada", par.privada));
+                llave.setCaretPosition(0);
+                estado.setText("Llaves RSA generadas. Conserve la privada por separado.");
+            });
+            return;
+        }
         String texto = switch (algoritmoSeleccionado()) {
             case "AES" -> HexFormat.of().formatHex(GeneradorLlaves.generarLlaveAES((Integer) bitsAES.getSelectedItem()));
             case "DES" -> HexFormat.of().formatHex(GeneradorLlaves.generarLlaveDES());
@@ -353,6 +390,92 @@ public class VentanaPrincipal extends JFrame {
         };
         llave.setText(texto);
         estado.setText("Llave generada. Consérvela por separado si desea recuperar el archivo después.");
+    }
+
+    private String llaveRSATexto(String tipo, BigInteger[] valores) {
+        return tipo + ": " + valores[0].toString(16) + " " + valores[1].toString(16);
+    }
+
+    // Cada línea contiene el exponente y el módulo. Se admite una sola llave o el par.
+    private RSA crearRSA(boolean necesitaPublica, boolean necesitaPrivada) {
+        BigInteger[] publica = null;
+        BigInteger[] privada = null;
+        for (String linea : llave.getText().strip().split("\\R")) {
+            if (linea.isBlank()) continue;
+            String[] partes = linea.trim().split("\\s+", 3);
+            if (partes.length != 3) {
+                throw new IllegalArgumentException("RSA: use publica: e n o privada: d n (hexadecimal)");
+            }
+            BigInteger[] valores = {new BigInteger(partes[1], 16), new BigInteger(partes[2], 16)};
+            switch (partes[0].toLowerCase(Locale.ROOT)) {
+                case "publica:" -> {
+                    if (publica != null) throw new IllegalArgumentException("Llave pública duplicada");
+                    publica = valores;
+                }
+                case "privada:" -> {
+                    if (privada != null) throw new IllegalArgumentException("Llave privada duplicada");
+                    privada = valores;
+                }
+                default -> throw new IllegalArgumentException("Identificador de llave RSA no válido");
+            }
+        }
+        if (necesitaPublica && publica == null) throw new IllegalArgumentException("Introduzca la llave pública RSA");
+        if (necesitaPrivada && privada == null) throw new IllegalArgumentException("Introduzca la llave privada RSA");
+        return new RSA(publica, privada);
+    }
+
+    // Formato de texto sencillo para conservar y volver a cargar las llaves de la práctica.
+    private void abrirLlave() {
+        JFileChooser selector = new JFileChooser();
+        selector.setFileFilter(new FileNameExtensionFilter("Archivo de llave", "key", "txt"));
+        if (selector.showOpenDialog(this) != JFileChooser.APPROVE_OPTION) return;
+        File archivo = selector.getSelectedFile();
+        ejecutar("Leyendo llave...", () -> {
+            if (Files.size(archivo.toPath()) > 65536) throw new IOException("Archivo de llave demasiado grande");
+            return Files.readString(archivo.toPath());
+        }, texto -> {
+            llave.setText(texto);
+            llave.setCaretPosition(0);
+            estado.setText("Llave cargada. Verifique el algoritmo seleccionado.");
+        });
+    }
+
+    private void exportarLlave() {
+        String texto = llave.getText().strip();
+        if (texto.isEmpty()) throw new IllegalArgumentException("No hay una llave para guardar");
+        if (esRSA()) {
+            crearRSA(false, false); // Validar antes de exportar.
+            String publica = "";
+            String privada = "";
+            for (String linea : texto.split("\\R")) {
+                String limpia = linea.strip();
+                if (limpia.toLowerCase(Locale.ROOT).startsWith("publica:")) publica = limpia;
+                if (limpia.toLowerCase(Locale.ROOT).startsWith("privada:")) privada = limpia;
+            }
+            if (!publica.isEmpty() && !privada.isEmpty()) {
+                int opcion = JOptionPane.showOptionDialog(this, "¿Qué llave RSA desea guardar?",
+                        "Exportar RSA", JOptionPane.DEFAULT_OPTION, JOptionPane.QUESTION_MESSAGE,
+                        null, new String[]{"Pública", "Privada", "Ambas"}, "Pública");
+                if (opcion < 0) return;
+                texto = switch (opcion) {
+                    case 0 -> publica;
+                    case 1 -> privada;
+                    default -> publica + "\n" + privada;
+                };
+            }
+        } else {
+            crearAlgoritmo(); // Validar el formato y tamaño de la llave existente.
+        }
+        final String contenido = texto;
+        if (JOptionPane.showConfirmDialog(this,
+                "La llave se guardará en texto claro. No comparta llaves secretas o privadas. ¿Continuar?",
+                "Guardar llave", JOptionPane.YES_NO_OPTION) != JOptionPane.YES_OPTION) return;
+        File destino = elegirDestino(algoritmoSeleccionado().toLowerCase(Locale.ROOT) + ".key");
+        if (destino == null) return;
+        ejecutar("Guardando llave...", () -> {
+            Files.writeString(destino.toPath(), contenido + System.lineSeparator());
+            return destino;
+        }, archivo -> estado.setText("Llave guardada: " + archivo.getName()));
     }
 
     private String matrizATexto(int[][] matriz) {
@@ -378,12 +501,17 @@ public class VentanaPrincipal extends JFrame {
     }
 
     private void cifrarArchivo() {
-        AlgoritmoCifradoBloques algoritmo = crearAlgoritmo();
-        String modo = modoSeleccionado();
         String ruta = archivoOriginal.getPath();
-
-        ejecutar("Cifrando archivo...",
-                () -> medir(() -> MotorCriptografico.cifrarArchivo(ruta, algoritmo, modo)), resultado -> {
+        Callable<ArchivoCifrado> tarea;
+        if (esRSA()) {
+            RSA algoritmo = crearRSA(true, false);
+            tarea = () -> MotorCriptografico.cifrarArchivo(ruta, algoritmo);
+        } else {
+            AlgoritmoCifradoBloques algoritmo = crearAlgoritmo();
+            String modo = modoSeleccionado();
+            tarea = () -> MotorCriptografico.cifrarArchivo(ruta, algoritmo, modo);
+        }
+        ejecutar("Cifrando archivo...", () -> medir(tarea), resultado -> {
             mostrarCifrado(resultado.datos());
             tiempoCifrado.setText("Cifrado archivo: " + formatoTiempo(resultado.nanos()));
             estado.setText("Cifrado terminado. Ya puede exportar el archivo .enc.");
@@ -404,10 +532,16 @@ public class VentanaPrincipal extends JFrame {
 
     // Demuestra el cifrado RGB de la imagen original, sin guardar en disco
     private void demostrarRGB() {
-        AlgoritmoCifradoBloques algoritmo = crearAlgoritmo();
         String modo = modoSeleccionado();
-
         BufferedImage original = imagenOriginal;
+        Callable<MotorCriptografico.ResultadoRGB> tarea;
+        if (esRSA()) {
+            RSA algoritmo = crearRSA(true, true);
+            tarea = () -> MotorCriptografico.demostrarRGB(original, algoritmo);
+        } else {
+            AlgoritmoCifradoBloques algoritmo = crearAlgoritmo();
+            tarea = () -> MotorCriptografico.demostrarRGB(original, algoritmo, modo);
+        }
 
         String nombreAlgoritmo = algoritmoSeleccionado();
         String configuracion = nombreAlgoritmo + " / " + modo;
@@ -417,7 +551,7 @@ public class VentanaPrincipal extends JFrame {
         
         // Ejecutar la demostración en un hilo separado para no bloquear la interfaz
         ejecutar("Procesando componentes RGB...",
-                () -> medir(() -> MotorCriptografico.demostrarRGB(original, algoritmo, modo)), medicion -> {
+                () -> medir(tarea), medicion -> {
             var resultado = medicion.datos();
             imagenRGBCifrada = resultado.imagenCifrada();
             nombreVistaRGB = nombre;
@@ -436,7 +570,14 @@ public class VentanaPrincipal extends JFrame {
             throw new IllegalArgumentException("Seleccione " + cifrado.getAlgoritmo() + " y su llave original");
         }
 
-        AlgoritmoCifradoBloques algoritmo = crearAlgoritmo();
+        Callable<byte[]> tarea;
+        if (esRSA()) {
+            RSA algoritmo = crearRSA(false, true);
+            tarea = () -> MotorCriptografico.descifrarArchivo(cifrado, algoritmo);
+        } else {
+            AlgoritmoCifradoBloques algoritmo = crearAlgoritmo();
+            tarea = () -> MotorCriptografico.descifrarArchivo(cifrado, algoritmo);
+        }
         datosRecuperados = null;
         tiempoDescifrado.setText("Descifrado archivo: -");
         vistaRecuperada.mostrar(null, "Recuperada");
@@ -445,7 +586,7 @@ public class VentanaPrincipal extends JFrame {
 
         // Ejecutar el descifrado usando el motor criptográfico en un hilo separado para no bloquear la interfaz
         ejecutar("Descifrando archivo...", () -> {
-            var medicion = medir(() -> MotorCriptografico.descifrarArchivo(cifrado, algoritmo));
+            var medicion = medir(tarea);
 
             byte[] datos = medicion.datos();
             BufferedImage imagen = ImageIO.read(new ByteArrayInputStream(datos));
@@ -576,10 +717,12 @@ public class VentanaPrincipal extends JFrame {
         abrir.setEnabled(libre);
         importar.setEnabled(libre);
         algoritmos.setEnabled(libre);
-        modos.setEnabled(libre);
+        modos.setEnabled(libre && !esRSA());
         bitsAES.setEnabled(libre && "AES".equals(algoritmoSeleccionado()));
         llave.setEnabled(libre);
         generar.setEnabled(libre);
+        cargarLlave.setEnabled(libre);
+        guardarLlave.setEnabled(libre);
         cifrar.setEnabled(libre && archivoOriginal != null);
         demostrar.setEnabled(libre && imagenOriginal != null);
         consultar.setEnabled(libre && imagenOriginal != null);
