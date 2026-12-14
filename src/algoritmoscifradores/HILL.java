@@ -1,7 +1,6 @@
 package algoritmoscifradores;
 
 public class HILL implements AlgoritmoCifradoBloques {
-    // Implementacion de Hill
     private final int[][] llave;
     private final int[][] llaveInversa;
 
@@ -10,7 +9,7 @@ public class HILL implements AlgoritmoCifradoBloques {
         if(llave==null|| llave.length !=3){
             throw new IllegalArgumentException("La llave debe tener 3 filas");
         }
-       
+
         this.llave = new int [3][3];
 
         for(int i=0;i<3;i++){
